@@ -21,7 +21,7 @@ continues to report `isSimulatedBySoftware = true`, and the included probe app d
 ## Repository layout
 
 ```
-main/
+LocationSimulator/
 ├── device-agent/     XCUITest agent + probe app — the only code that touches the device
 │   ├── project.yml               XcodeGen spec (the .xcodeproj is generated, not committed)
 │   ├── LocationProbe/            Tiny app that displays what Core Location reports
