@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig and fill in, or run: scripts/bootstrap.sh
+// This file is machine-specific and is intentionally NOT committed.
+
+// Your Apple Developer Team ID (10 characters).
+// Find it with: security find-certificate -c "Apple Development: ..." -p | openssl x509 -noout -subject
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Reverse-DNS prefix for the generated bundle identifiers.
+// Must be unique to you; free/personal teams reject identifiers already claimed by someone else.
+BUNDLE_ID_PREFIX = com.example.locationsimulator

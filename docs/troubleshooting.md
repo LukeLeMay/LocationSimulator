@@ -1,0 +1,95 @@
+# Troubleshooting
+
+Each entry pairs the raw failure with what it actually means and the exact fix.
+
+---
+
+### `error: no connected iPhone found.`
+
+The script found no device under `== Devices ==` in `xcrun xctrace list devices`.
+
+If your phone shows under `== Devices Offline ==`, the Mac remembers the pairing but cannot reach
+the phone right now. Reconnect the cable, unlock the phone, and confirm it reappears online. If you
+have more than one device attached, choose explicitly:
+
+```bash
+LOCSIM_DEVICE_UDID=00008130-XXXXXXXXXXXXXXXX ./scripts/poc-set-location.sh set --lat 39.7392 --lon -104.9903
+```
+
+---
+
+### `Unable to run app ... This app could not be installed at this time` / device rejects the build
+
+Almost always Developer Mode.
+
+**Settings ▸ Privacy & Security ▸ Developer Mode ▸ On**, then restart the iPhone and confirm
+**Turn On** after it reboots. If the row is absent entirely, connect the phone to this Mac and run
+`./scripts/poc-set-location.sh build` once — the row appears after Xcode has talked to the device.
+
+---
+
+### `Untrusted Developer` on the iPhone
+
+The build installed but iOS will not launch a certificate it has not been told to trust.
+
+**Settings ▸ General ▸ VPN & Device Management ▸** *your Apple ID* **▸ Trust**.
+
+---
+
+### `Failed to register bundle identifier` / `No profiles for '...' were found`
+
+The bundle identifier is already registered to a different Apple account, or your Apple ID is not
+signed in to Xcode.
+
+Sign in at Xcode ▸ Settings ▸ Accounts. If the identifier is the problem, edit
+`device-agent/Config/Local.xcconfig` and change `BUNDLE_ID_PREFIX` to something unique to you, then
+re-run `./scripts/bootstrap.sh`.
+
+---
+
+### The test times out after ~10 minutes
+
+XCTest's default per-test allowance is 600 seconds. The scripts already pass
+`-test-timeouts-enabled NO`; if you are invoking `xcodebuild` by hand, add it.
+
+---
+
+### The location reverts as soon as the command finishes
+
+**This is the design, not a bug.** `XCUIDevice.location` exists only inside a live XCUITest
+session. When `xcodebuild` exits, the session ends. Keep the command running — `--hold` controls
+how long — or wait for the Phase 2 helper, which supervises a long-lived session for you.
+
+---
+
+### The probe app shows a location, but it is the real one
+
+Check the flag under the coordinates. If it reads **Real device location**, the simulated fix did
+not take effect; if it reads **Simulated by software**, it did.
+
+If the test reported `VERIFIED` but another app still shows your real position, that is open
+question 2 in [architecture.md](architecture.md) — the scope of the simulation — and is worth
+recording rather than working around.
+
+---
+
+### The probe app never shows any coordinates
+
+Core Location permission was denied. Delete the Location Probe app from the phone and re-run, or
+grant it at **Settings ▸ Privacy & Security ▸ Location Services ▸ Location Probe ▸ While Using the
+App**.
+
+---
+
+### `xcodegen: command not found`
+
+```bash
+brew install xcodegen
+```
+
+---
+
+### `Failed to load provisioning paramter list ... No provider was found.`
+
+Harmless. `devicectl` prints this on every invocation on some installs; it does not affect the
+commands this project uses. [sic] — the typo is Apple's.
