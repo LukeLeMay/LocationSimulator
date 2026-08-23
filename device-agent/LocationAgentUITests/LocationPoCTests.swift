@@ -99,6 +99,38 @@ final class LocationPoCTests: XCTestCase {
         report("Finished \(waypoints.count) waypoints.")
     }
 
+    // MARK: - Background longevity
+
+    /// Heartbeats for a fixed duration, re-applying a location on every beat.
+    ///
+    /// The question this answers: does the XCUITest runner keep executing once some *other* app
+    /// takes the foreground? If it does, the Mac helper can keep one session alive and push new
+    /// coordinates into it instantly. If the runner is suspended, every location change costs a
+    /// full session restart instead.
+    ///
+    /// Steal the foreground mid-run with:
+    ///   xcrun devicectl device process launch --device <udid> <probe-bundle-id>
+    func testBackgroundLongevity() throws {
+        let latitude = try PoCEnvironment.double("LOCSIM_LAT", default: 39.7392)
+        let longitude = try PoCEnvironment.double("LOCSIM_LON", default: -104.9903)
+        let beats = Int(try PoCEnvironment.double("LOCSIM_BEATS", default: 30))
+        let interval = try PoCEnvironment.double("LOCSIM_BEAT_SECONDS", default: 2)
+
+        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        let started = Date()
+
+        for beat in 1...beats {
+            XCUIDevice.shared.location = XCUILocation(
+                location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            )
+            let elapsed = Int(Date().timeIntervalSince(started))
+            report("BEAT \(beat)/\(beats) at t+\(elapsed)s — still executing")
+            hold(for: interval)
+        }
+
+        report("Survived \(beats) beats over \(Int(Date().timeIntervalSince(started)))s.")
+    }
+
     // MARK: - Applying and clearing
 
     private func apply(_ coordinate: CLLocationCoordinate2D, label: String = "location") {

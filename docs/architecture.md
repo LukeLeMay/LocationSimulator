@@ -244,6 +244,8 @@ not from documentation.
 | 3 | Does the fix survive the session ending? | **No** — see below. This is the single most important finding. |
 | 4 | Can the coordinate change repeatedly in one session? | **Yes** — Knoxville → Nashville → Denver in one session, each independently verified. |
 | 5 | Is `= nil` accepted on device? | **Yes.** |
+| 6 | Is the simulation device-wide, or only the app under test? | **Device-wide.** Apple Maps — an unrelated system app, not the UI test's target — showed the simulated position. |
+| 7 | Does the runner keep executing when another app is foregrounded? | **Yes** — 30 beats over 60 s, on schedule, with the probe app foregrounded from beat 4 onward. |
 
 ### Finding 3 in detail: simulation is torn down with the session
 
@@ -286,17 +288,59 @@ to check would have risked resetting the very state being measured.
 * **A benign `devicectl` warning** — `Failed to load provisioning paramter list … No provider was
   found.` — prints on every invocation and affects nothing.
 
+### Finding 6 in detail: the simulation is device-wide
+
+With a session held open, Apple Maps showed the simulated position. Apple Maps is not the UI
+test's target application, so the fix is not scoped to the app under test — it replaces the
+device's location for Core Location consumers generally, exactly as Xcode's *Debug ▸ Simulate
+Location* does.
+
+This settles what the product is: a location simulator for the phone, not a per-app test fixture.
+It also raises the stakes on honest reporting — the UI must never claim a location is applied
+unless the device confirmed it, and must never hide `isSimulatedBySoftware`.
+
+### Finding 7 in detail: strategy B is viable
+
+`testBackgroundLongevity` re-applies a location every 2 s and logs a heartbeat. Mid-run, the probe
+app was foregrounded with `devicectl device process launch --terminate-existing`, pushing the
+XCUITest runner into the background:
+
+```
+BEAT  4/30 at t+6s   ← probe app took the foreground here
+…
+BEAT 30/30 at t+58s  — still executing
+Survived 30 beats over 60s.
+```
+
+26 consecutive beats ran while backgrounded, each landing on its 2-second interval. The runner is
+not suspended under normal app-switching, which matches how Appium's WebDriverAgent behaves.
+
+**Strategy B is therefore adopted**: one long-lived session that the Mac feeds new coordinates
+into, rather than a session restart per change. Location changes cost a poll interval (sub-second)
+instead of a 10–20 s rebuild cycle, and Phase 5 route playback becomes a loop rather than a
+sequence of restarts.
+
+Strategy A remains the documented fallback and is what `scripts/poc-set-location.sh` still does.
+
+### Signing
+
+The developer account is **paid**, confirmed from the issued profiles rather than assumed:
+
+```
+iOS Team Provisioning Profile: *                     expires 2027-08-23
+iOS Team Store Provisioning Profile: com.…           expires 2027-07-08
+```
+
+Roughly one-year validity, plus wildcard and Store profiles, which a free Apple ID never
+receives. **The 7-day free-provisioning expiry does not apply to this setup**, and onboarding
+should not warn about it.
+
 ### Still open (do not block Phase 2, but must be measured before Phase 4)
 
-1. **Scope of the simulation.** The probe app is the *target application* of the UI test, so it
-   does not prove the fix reaches unrelated apps. Verify with a third-party app (Apple Maps,
-   Weather) while a session is held open.
-2. **Wireless debugging.** Whether `xcodebuild test-without-building` sustains a long session over
+1. **Wireless debugging.** Whether `xcodebuild test-without-building` sustains a long session over
    a network-paired device, and how latency compares to USB.
-3. **Runner longevity in the background.** Whether the XCUITest runner keeps executing — and can
-   keep polling — while the control app holds the foreground. This decides strategy B vs. the
-   proven fallback A in Section 4.
-4. **Free-provisioning expiry cadence**, for the onboarding copy.
+2. **Long-session stability.** 60 s of backgrounded execution is proven; hours are not. Watch for
+   session drops during Phase 2 and add automatic session restart if they occur.
 
 ---
 
