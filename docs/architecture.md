@@ -1,6 +1,6 @@
 # Architecture & Phase 0 Findings
 
-**Status:** Phase 0 complete. Phase 1 verified on Simulator; **physical-device run still pending** (the iPhone was offline during this session — see [Open Questions](#open-questions-must-be-answered-on-the-physical-device)).
+**Status:** Phase 0 complete. **Phase 1 verified on physical hardware** — iPhone 15 Pro Max (`iPhone16,2`) running iOS 26.6.1, driven from Xcode 26.4. See [Section 6](#6-phase-1-results-physical-device).
 
 This document records what was actually checked against the installed toolchain and Apple's
 documentation, not what is assumed to exist. Every command below was run on this machine.
@@ -230,37 +230,83 @@ alone.
 
 ---
 
-## 6. Open questions (must be answered on the physical device)
+## 6. Phase 1 results (physical device)
 
-These could not be settled from documentation and are the purpose of the Phase 1 hardware run:
+Run against iPhone 15 Pro Max, iOS 26.6.1, Xcode 26.4. Every claim below is from an observed run,
+not from documentation.
 
-1. **Does the fix survive the session ending?** Run `poc-set-location.sh set` *without*
-   `--clear-on-exit`, let it exit, and observe whether the location reverts. This determines
-   whether reset is a no-op or genuinely required.
-2. **Is it device-wide or only the app under test?** With a session held open, check Apple Maps
-   and Weather alongside the probe app.
-3. **Does wireless debugging work** for `xcodebuild test-without-building`, and how does latency
-   compare to USB?
-4. **Does the runner keep executing when backgrounded** while the control app is foreground?
-   This decides strategy A vs. B above.
-5. **Free-provisioning expiry cadence** in practice, for the onboarding copy.
+### Confirmed
 
-Phase 1's answers get appended to this document before Phase 2 begins.
+| # | Question | Result |
+|---|---|---|
+| 1 | Does `XCUIDevice.location` apply a fix to a physical iPhone? | **Yes.** |
+| 2 | Does it reach an ordinary app's `CLLocationManager`? | **Yes** — the probe app, a separate process from the test runner, reported `35.9606, -83.9207` with `isSimulatedBySoftware = true`. |
+| 3 | Does the fix survive the session ending? | **No** — see below. This is the single most important finding. |
+| 4 | Can the coordinate change repeatedly in one session? | **Yes** — Knoxville → Nashville → Denver in one session, each independently verified. |
+| 5 | Is `= nil` accepted on device? | **Yes.** |
+
+### Finding 3 in detail: simulation is torn down with the session
+
+A session was deliberately exited *without* clearing. The probe app was then launched with **no
+XCUITest session attached at all**, using `devicectl device process launch --console`, and its
+Core Location output read directly:
+
+```
+PROBE FIX lat=35.9606          lon=-83.9207          simulated=true
+PROBE FIX lat=35.92284011      lon=-83.9292221       simulated=false
+PROBE FIX lat=35.93445184…     lon=-83.92886051…     simulated=false
+```
+
+The first line is Core Location's **cached last-known location** left over from the session. Within
+roughly a second, real GPS fixes replace it and `isSimulatedBySoftware` returns to `false`.
+
+Launching outside a test session is what makes this trustworthy: attaching a new XCUITest session
+to check would have risked resetting the very state being measured.
+
+**Consequences for the design:**
+
+* Reverting is **automatic and fail-safe**. If the helper crashes, the Mac sleeps, or the cable is
+  pulled, the phone returns to its real location on its own. There is no way to strand the device
+  in a simulated state.
+* "Return to Real Location" is therefore implemented as **ending the session**, not as sending a
+  clear command. Explicit `= nil` is retained as a belt-and-braces path and works, but it is not
+  what makes reset reliable.
+* The helper **must** hold a long-running session for simulation to persist. This is not a design
+  preference; it is the only thing that works.
+* Expect a brief window (~1 s) after reset where a consumer of `CLLocationManager` may still see
+  the stale simulated coordinate from its cache. The UI should not report "back to real location"
+  faster than the device actually gets there.
+
+### Also observed
+
+* **First device build can fail with a provisioning race.** `-allowProvisioningUpdates` resolved a
+  profile for the UI-test runner and then failed with `Build input file cannot be found: …
+  .mobileprovision`. Re-running the same command succeeded — the profile downloads in between.
+  Documented in [troubleshooting.md](troubleshooting.md).
+* **A benign `devicectl` warning** — `Failed to load provisioning paramter list … No provider was
+  found.` — prints on every invocation and affects nothing.
+
+### Still open (do not block Phase 2, but must be measured before Phase 4)
+
+1. **Scope of the simulation.** The probe app is the *target application* of the UI test, so it
+   does not prove the fix reaches unrelated apps. Verify with a third-party app (Apple Maps,
+   Weather) while a session is held open.
+2. **Wireless debugging.** Whether `xcodebuild test-without-building` sustains a long session over
+   a network-paired device, and how latency compares to USB.
+3. **Runner longevity in the background.** Whether the XCUITest runner keeps executing — and can
+   keep polling — while the control app holds the foreground. This decides strategy B vs. the
+   proven fallback A in Section 4.
+4. **Free-provisioning expiry cadence**, for the onboarding copy.
 
 ---
 
-## 7. What Phase 1 has verified so far (Simulator)
+## 7. Phase 1 artifacts
 
-Run against `iPhone 17 Pro Simulator (26.4)` because the physical device was offline:
-
-* `TEST_RUNNER_*` coordinates reach the test process. ✅
-* `XCUIDevice.shared.location = XCUILocation(…)` is accepted. ✅
-* A **separate app process** (`LocationProbe`) receives the coordinate through its own
-  `CLLocationManager`, read back through the UI and asserted by the test. ✅
-* `XCUIDevice.shared.location = nil` is accepted as the stop path. ✅
-* **Repeated changes inside one session work**: Knoxville → Nashville → Denver, each independently
-  verified. This is the evidence that Phase 5 route simulation needs no new mechanism. ✅
-* A session holds open past the default 600 s allowance with `-test-timeouts-enabled NO`. ✅
-
-Simulator success does not prove device behavior; it proves the harness, the plumbing, and the
-API contract. The device run is what closes Phase 1.
+* `device-agent/LocationProbe/` — a deliberately tiny app that displays exactly what Core Location
+  reports, including `isSimulatedBySoftware`. It hides nothing.
+* `device-agent/LocationAgentUITests/LocationPoCTests.swift` — applies a coordinate, then **reads
+  it back out of the probe app's UI and asserts on it**. A test that only assigned the property
+  would prove nothing; this one proves delivery.
+* `scripts/poc-set-location.sh` — `build` / `set` / `reset` / `route`, with device auto-discovery.
+* `scripts/bootstrap.sh` — discovers the team ID and generates the project. No identifiers are
+  committed.

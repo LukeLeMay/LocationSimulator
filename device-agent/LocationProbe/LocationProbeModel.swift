@@ -86,6 +86,10 @@ final class LocationProbeModel: NSObject, CLLocationManagerDelegate {
             timestamp: location.timestamp,
             isSimulatedBySoftware: location.sourceInformation?.isSimulatedBySoftware ?? false
         )
+        // Written to stdout so the fix can be read back with
+        // `devicectl device process launch --console` — i.e. with no XCUITest session
+        // attached, which is what makes it a trustworthy persistence check.
+        print("PROBE FIX lat=\(fix.latitude) lon=\(fix.longitude) simulated=\(fix.isSimulatedBySoftware)")
         Task { @MainActor in
             self.latestFix = fix
             self.status = .updating

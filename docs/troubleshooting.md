@@ -28,6 +28,16 @@ Almost always Developer Mode.
 
 ---
 
+### `Build input file cannot be found: '...mobileprovision'` on the first device build
+
+A race in `-allowProvisioningUpdates`: Xcode resolved a provisioning profile for the UI-test runner
+before it had finished downloading it. Seen on the very first device build of a new bundle
+identifier.
+
+**Run the exact same command again.** The profile is present by then and the build succeeds.
+
+---
+
 ### `Untrusted Developer` on the iPhone
 
 The build installed but iOS will not launch a certificate it has not been told to trust.
