@@ -1,0 +1,63 @@
+# XcodeGen spec for the Mac helper.
+#
+# The .xcodeproj is generated — run scripts/bootstrap.sh. Machine-specific values come from
+# the repo-root Config/Local.xcconfig, which is gitignored.
+
+name: LocationSimulatorHelper
+
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "14.0"
+  bundleIdPrefix: placeholder
+
+configFiles:
+  Debug: ../../Config/Local.xcconfig
+  Release: ../../Config/Local.xcconfig
+
+packages:
+  LocationSimulatorKit:
+    path: ../../shared/LocationSimulatorKit
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  LocationSimulatorHelper:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: LocationSimulatorKit
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Location Simulator Helper
+        CFBundleShortVersionString: "0.1"
+        # Menu-bar only: no Dock icon, no main window.
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: >-
+          Location Simulator Helper accepts requests from the Location Simulator app on your
+          iPhone over your local network.
+        NSBonjourServices:
+          - _locsim._tcp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).helper
+        # The helper launches xcodebuild and devicectl to drive the connected device, which
+        # the App Sandbox forbids. This is a personal developer utility run from a local build,
+        # not a distributed app, so it runs unsandboxed by design.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+
+schemes:
+  LocationSimulatorHelper:
+    build:
+      targets:
+        LocationSimulatorHelper: all
+    run:
+      config: Debug

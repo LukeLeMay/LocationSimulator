@@ -1,6 +1,6 @@
 # Architecture & Phase 0 Findings
 
-**Status:** Phase 0 complete. **Phase 1 verified on physical hardware** — iPhone 15 Pro Max (`iPhone16,2`) running iOS 26.6.1, driven from Xcode 26.4. See [Section 6](#6-phase-1-results-physical-device).
+**Status:** Phases 0–2 complete and verified on hardware. **Phase 1 verified on physical hardware** — iPhone 15 Pro Max (`iPhone16,2`) running iOS 26.6.1, driven from Xcode 26.4. See [Section 6](#6-phase-1-results-physical-device).
 
 This document records what was actually checked against the installed toolchain and Apple's
 documentation, not what is assumed to exist. Every command below was run on this machine.
@@ -354,3 +354,70 @@ should not warn about it.
 * `scripts/poc-set-location.sh` — `build` / `set` / `reset` / `route`, with device auto-discovery.
 * `scripts/bootstrap.sh` — discovers the team ID and generates the project. No identifiers are
   committed.
+
+
+---
+
+## 8. Phase 2 results: the Mac helper
+
+The helper is a menu-bar macOS app that owns the device session and serves a local HTTP API.
+Verified end to end against the physical iPhone.
+
+### The transport had to change
+
+The design in Section 4 had the on-device agent poll the helper over HTTP. **That does not work,
+and the failure is worth recording** because it is not obvious from documentation:
+
+```
+LOCSIM: AGENT READY at http://10.0.0.251:57842
+LOCSIM: POLL FAILED (1): The Internet connection appears to be offline.
+```
+
+The same helper answered `200` on every interface when curled from the Mac — loopback, LAN, and
+the USB link — so the server was fine. The cause is iOS's **Local Network permission**: it is
+per-app and requires a prompt, and an XCTest runner app cannot reliably present one. iOS reports
+the denial as `NSURLErrorNotConnectedToInternet`, which reads as "no network" and sends you
+looking in the wrong place. Two red herrings were ruled out along the way — the phone's Wi-Fi was
+not on this LAN at all (it reaches the Mac over the USB link at `169.254.x`), and the permission
+prompt genuinely never appears, so no amount of dismissing it helps.
+
+**The agent channel now avoids the network entirely:**
+
+| Direction | Transport | Why |
+|---|---|---|
+| Mac → agent | `devicectl device copy to --domain-type appDataContainer` | Writes a small JSON command into the runner app's own Documents directory. Needs no permission on the device. |
+| agent → Mac | a line on stdout | The helper already reads `xcodebuild`'s output, so this costs nothing. |
+| control app ↔ Mac | HTTP + Bonjour | Unchanged — an ordinary foreground app *can* get local-network permission. |
+
+Splitting the two channels this way matches the constraint rather than fighting it, and it means
+the iPhone app keeps the clean HTTP protocol from Section 4.
+
+### Measured behaviour
+
+| | |
+|---|---|
+| Location change, warm session | **0.39–0.62 s**, confirmed by the device |
+| Session cold start (install + launch agent) | 30 s to >2 min |
+| Reset → real GPS restored | confirmed, `isSimulatedBySoftware = false` |
+| Invalid coordinate | rejected at the protocol boundary with a readable reason |
+| Unauthenticated request | `401` |
+
+Cold start is far too slow to sit behind a button tap, so the helper **pre-warms the session at
+launch** instead of starting it on the first request. Starting a session simulates nothing on its
+own — the agent applies a location only when one is actually requested — so this costs nothing but
+makes the first tap as fast as every later one.
+
+### Honesty guarantees, enforced in code
+
+* `POST /location` returns `success: true` only after the agent has acknowledged the specific
+  sequence number. A requested location is never reported as an applied one.
+* `GET /status` reports `simulatedLocation` only while a session is live *and* the newest
+  instruction is confirmed.
+* Ending the session — deliberately, by crash, or by unplugging — returns the phone to real GPS
+  on its own. Reset is implemented as ending the session, not as a command that might not land.
+
+### Still open
+
+1. **Wireless debugging** — untested. The phone currently reaches the Mac over USB.
+2. **Long-session stability** — 60 s of backgrounded execution is proven; hours are not. If
+   sessions drop, add automatic restart.

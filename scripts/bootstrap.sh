@@ -9,7 +9,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AGENT_DIR="$REPO_ROOT/device-agent"
-CONFIG="$AGENT_DIR/Config/Local.xcconfig"
+HELPER_DIR="$REPO_ROOT/mac/LocationSimulatorHelper"
+CONFIG="$REPO_ROOT/Config/Local.xcconfig"
 
 command -v xcodegen >/dev/null 2>&1 || {
   echo "error: xcodegen is not installed. Install it with: brew install xcodegen" >&2
@@ -53,6 +54,11 @@ EOF
   echo "    wrote $CONFIG (team $TEAM_ID)"
 fi
 
-echo "==> Generating Xcode project..."
+echo "==> Generating Xcode projects..."
 (cd "$AGENT_DIR" && xcodegen generate --quiet)
-echo "==> Done: $AGENT_DIR/LocationAgent.xcodeproj"
+echo "    $AGENT_DIR/LocationAgent.xcodeproj"
+if [[ -f "$HELPER_DIR/project.yml" ]]; then
+  (cd "$HELPER_DIR" && xcodegen generate --quiet)
+  echo "    $HELPER_DIR/LocationSimulatorHelper.xcodeproj"
+fi
+echo "==> Done."

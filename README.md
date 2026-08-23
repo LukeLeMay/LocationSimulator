@@ -13,7 +13,7 @@ continues to report `isSimulatedBySoftware = true`, and the included probe app d
 |---|---|---|
 | 0 | Verify the supported mechanism, write the decision doc | ✅ Done — [docs/architecture.md](docs/architecture.md) |
 | 1 | Mac-side proof of concept | ✅ Done — verified on a physical iPhone (iOS 26.6.1) |
-| 2 | Mac helper service (Bonjour, auth, device management) | Not started |
+| 2 | Mac helper service (Bonjour, auth, device management) | ✅ Done — verified end to end |
 | 3 | iPhone control app (map, search, saved locations) | Not started |
 | 4 | Polish, onboarding, menu-bar helper | Not started |
 | 5 | Route simulation | Not started |

@@ -3,8 +3,8 @@
 # The .xcodeproj is a build artifact and is NOT committed — run `scripts/bootstrap.sh`
 # (or `xcodegen generate` in this directory) to regenerate it.
 #
-# Machine-specific values (DEVELOPMENT_TEAM, BUNDLE_ID_PREFIX) come from
-# Config/Local.xcconfig, which is gitignored.
+# Machine-specific values (DEVELOPMENT_TEAM, BUNDLE_ID_PREFIX) come from the repo-root
+# Config/Local.xcconfig, which is gitignored and shared with the Mac helper project.
 
 name: LocationAgent
 
@@ -17,8 +17,12 @@ options:
   bundleIdPrefix: placeholder
 
 configFiles:
-  Debug: Config/Local.xcconfig
-  Release: Config/Local.xcconfig
+  Debug: ../Config/Local.xcconfig
+  Release: ../Config/Local.xcconfig
+
+packages:
+  LocationSimulatorKit:
+    path: ../shared/LocationSimulatorKit
 
 settings:
   base:
@@ -59,12 +63,17 @@ targets:
       - path: LocationAgentUITests
     dependencies:
       - target: LocationProbe
+      - package: LocationSimulatorKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).uitests
         TEST_TARGET_NAME: LocationProbe
         # Test bundles need an Info.plist to be code signed; let the build system emit it.
         GENERATE_INFOPLIST_FILE: YES
+        # Note: the agent reaches the Mac helper over the LAN, which iOS gates behind the
+        # local network prompt — but Xcode injects its own NSLocalNetworkUsageDescription
+        # ("Access is necessary for automated testing.") into the generated XCTRunner app and
+        # overrides any value set here, so no key is declared for it.
 
 schemes:
   LocationAgent:

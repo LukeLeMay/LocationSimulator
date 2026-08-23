@@ -9,8 +9,10 @@ xcuserdata/
 
 # Generated projects (XcodeGen regenerates these from project.yml)
 device-agent/LocationAgent.xcodeproj/
+mac/LocationSimulatorHelper/LocationSimulatorHelper.xcodeproj/
 
 # Local machine/device configuration and secrets — never commit
+Config/Local.xcconfig
 **/Config/Local.xcconfig
 .env
 *.local.json
