@@ -10,6 +10,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AGENT_DIR="$REPO_ROOT/device-agent"
 HELPER_DIR="$REPO_ROOT/mac/LocationSimulatorHelper"
+APP_DIR="$REPO_ROOT/ios/LocationSimulator"
 CONFIG="$REPO_ROOT/Config/Local.xcconfig"
 
 command -v xcodegen >/dev/null 2>&1 || {
@@ -60,5 +61,9 @@ echo "    $AGENT_DIR/LocationAgent.xcodeproj"
 if [[ -f "$HELPER_DIR/project.yml" ]]; then
   (cd "$HELPER_DIR" && xcodegen generate --quiet)
   echo "    $HELPER_DIR/LocationSimulatorHelper.xcodeproj"
+fi
+if [[ -f "$APP_DIR/project.yml" ]]; then
+  (cd "$APP_DIR" && xcodegen generate --quiet)
+  echo "    $APP_DIR/LocationSimulator.xcodeproj"
 fi
 echo "==> Done."

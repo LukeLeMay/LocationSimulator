@@ -14,7 +14,7 @@ continues to report `isSimulatedBySoftware = true`, and the included probe app d
 | 0 | Verify the supported mechanism, write the decision doc | ✅ Done — [docs/architecture.md](docs/architecture.md) |
 | 1 | Mac-side proof of concept | ✅ Done — verified on a physical iPhone (iOS 26.6.1) |
 | 2 | Mac helper service (Bonjour, auth, device management) | ✅ Done — verified end to end |
-| 3 | iPhone control app (map, search, saved locations) | Not started |
+| 3 | iPhone control app (map, search, saved locations) | ✅ Done — installed and connecting |
 | 4 | Polish, onboarding, menu-bar helper | Not started |
 | 5 | Route simulation | Not started |
 
@@ -26,8 +26,8 @@ main/
 │   ├── project.yml               XcodeGen spec (the .xcodeproj is generated, not committed)
 │   ├── LocationProbe/            Tiny app that displays what Core Location reports
 │   └── LocationAgentUITests/     Where XCUIDevice.location is actually set
-├── ios/              LocationSimulator control app          (Phase 3)
-├── mac/              LocationSimulatorHelper menu-bar app   (Phase 2)
+├── ios/              LocationSimulator control app — map, search, saved places
+├── mac/              LocationSimulatorHelper menu-bar app — owns the device session
 ├── shared/           Types shared between the app and the helper
 ├── scripts/          bootstrap + proof-of-concept driver
 └── docs/             architecture · setup · troubleshooting

@@ -25,6 +25,12 @@ final class HelperCoordinator {
     private(set) var lastError: String?
     private(set) var confirmedLocation: SimulationTarget.TargetCoordinate?
 
+    /// Guards the automatic restart below, so a device that cannot host a session (unplugged,
+    /// locked, Developer Mode off) does not cause an endless relaunch loop.
+    private var restartAttempts = 0
+    private var isShuttingDown = false
+    private static let maxRestartAttempts = 3
+
     struct LogLine: Identifiable {
         let id = UUID()
         let timestamp: Date
@@ -108,6 +114,7 @@ final class HelperCoordinator {
     }
 
     func shutdown() async {
+        isShuttingDown = true
         await session.stop()
         await server.stop()
     }
@@ -184,14 +191,41 @@ final class HelperCoordinator {
     private func handleSessionState(_ newState: SimulationSessionController.State) async {
         sessionState = newState
         switch newState {
+        case .running:
+            // A session that reached the agent is healthy; forget earlier failures.
+            restartAttempts = 0
         case .idle, .failed:
             await state.sessionEnded()
             confirmedLocation = nil
+            await restartSessionIfNeeded()
         default:
             break
         }
         if case .failed(let message) = newState {
             report(error: message)
+        }
+    }
+
+    /// Brings the session back after it ends unexpectedly.
+    ///
+    /// Sessions can end for reasons outside the helper's control — the device sleeping, the
+    /// cable moving, xcodebuild being killed. Without this, the helper would sit there looking
+    /// connected while every location request paid the full cold-start cost or timed out.
+    /// Deliberately does nothing during shutdown or a user-requested reset, where an ended
+    /// session is the intended outcome.
+    private func restartSessionIfNeeded() async {
+        guard !isShuttingDown else { return }
+        guard let device = selectedDevice, device.isReadyForSimulation else { return }
+        guard restartAttempts < Self.maxRestartAttempts else { return }
+
+        restartAttempts += 1
+        append("Device session ended; restarting (attempt \(restartAttempts) of \(Self.maxRestartAttempts)).")
+
+        // A short pause lets a transient cause — a sleeping device, a cable being reseated —
+        // settle before trying again.
+        try? await Task.sleep(for: .seconds(2))
+        if case .failure(let failure) = await ensureSessionRunning() {
+            append("Restart failed: \(failure.message)")
         }
     }
 
@@ -316,9 +350,16 @@ final class HelperCoordinator {
         // Ask the agent to clear first so the device reverts promptly, then end the session,
         // which is what actually guarantees the simulation is gone.
         try? await session.pushCommand(AgentCommand(sequence: sequence, latitude: nil, longitude: nil))
+
+        // This session ending is intentional, so suppress the automatic restart for it — then
+        // warm a fresh session so the next Set Location is still fast.
+        isShuttingDown = true
         await session.stop()
+        isShuttingDown = false
         confirmedLocation = nil
         append("Simulation stopped; the iPhone returns to its real location.")
+
+        Task { await prewarmSession() }
         return .json(CommandResponse(success: true, status: "Simulation stopped"))
     }
 

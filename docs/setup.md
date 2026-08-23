@@ -101,3 +101,52 @@ Once paired over USB, Xcode ▸ Window ▸ Devices and Simulators ▸ select the
 network**. The phone must be on the same network as the Mac. Whether this is reliable enough for
 held sessions is still being measured — see the open questions in
 [architecture.md](architecture.md).
+
+
+---
+
+## Using the app (Phases 2–3)
+
+### 1. Build and run the Mac helper
+
+```bash
+xcodebuild build -project mac/LocationSimulatorHelper/LocationSimulatorHelper.xcodeproj -scheme LocationSimulatorHelper -derivedDataPath build/HelperDD -destination 'platform=macOS'
+```
+
+```bash
+open build/HelperDD/Build/Products/Debug/LocationSimulatorHelper.app
+```
+
+It appears in the menu bar as a location arrow — there is no Dock icon or window. On launch it
+starts a device session in the background so your first **Set Location** is fast; that costs
+nothing, because a session on its own simulates no location.
+
+### 2. Install the iPhone app
+
+```bash
+xcodebuild build -project ios/LocationSimulator/LocationSimulator.xcodeproj -scheme LocationSimulator -destination "platform=iOS,id=$(xcrun xctrace list devices | sed -nE 's/.*\([0-9.]+\) \(([0-9A-Fa-f-]+)\).*/\1/p' | head -1)" -derivedDataPath build/AppDD -allowProvisioningUpdates
+```
+
+### 3. Pair, once
+
+Open the helper's menu bar item, click **Show** under *Pairing code*, and enter that code in the
+iPhone app when it asks. The code lives in your Mac's keychain and is never written to the
+repository.
+
+The first time the app looks for the Mac, iOS asks for **Local Network** access. Allow it — the
+app cannot find the helper without it. If it was declined, re-enable it at
+**Settings ▸ Privacy & Security ▸ Local Network ▸ Location Simulator**.
+
+### 4. Use it
+
+Search for a place, or press and hold on the map to drop a pin, then tap **Set Location**.
+**Return to Real Location** stops the simulation.
+
+The status badge reflects what the Mac has actually confirmed. "Location Applied" means the
+iPhone acknowledged the coordinate — it is not shown just because a request was sent.
+
+### Keep the iPhone connected
+
+The phone talks to the Mac over the link the cable provides. Leave it plugged in and unlocked
+while you are using the app. If the session drops, the helper restarts it automatically (up to
+three times) and says so in its Activity list.

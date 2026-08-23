@@ -1,0 +1,61 @@
+# XcodeGen spec for the iPhone control app.
+#
+# The .xcodeproj is generated — run scripts/bootstrap.sh. Machine-specific values come from
+# the repo-root Config/Local.xcconfig, which is gitignored.
+
+name: LocationSimulator
+
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+  bundleIdPrefix: placeholder
+
+configFiles:
+  Debug: ../../Config/Local.xcconfig
+  Release: ../../Config/Local.xcconfig
+
+packages:
+  LocationSimulatorKit:
+    path: ../../shared/LocationSimulatorKit
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  LocationSimulator:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: LocationSimulatorKit
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Location Simulator
+        CFBundleShortVersionString: "0.1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # The app finds the Mac helper by Bonjour and talks to it over the local network.
+        # Both keys are required, or discovery silently returns nothing.
+        NSLocalNetworkUsageDescription: >-
+          Location Simulator connects to the helper running on your Mac so it can apply the
+          location you choose to this iPhone.
+        NSBonjourServices:
+          - _locsim._tcp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
+
+schemes:
+  LocationSimulator:
+    build:
+      targets:
+        LocationSimulator: all
+    run:
+      config: Debug
