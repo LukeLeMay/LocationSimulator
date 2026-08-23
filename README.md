@@ -15,8 +15,8 @@ continues to report `isSimulatedBySoftware = true`, and the included probe app d
 | 1 | Mac-side proof of concept | ✅ Done — verified on a physical iPhone (iOS 26.6.1) |
 | 2 | Mac helper service (Bonjour, auth, device management) | ✅ Done — verified end to end |
 | 3 | iPhone control app (map, search, saved locations) | ✅ Done — installed and connecting |
-| 4 | Polish, onboarding, menu-bar helper | Not started |
-| 5 | Route simulation | Not started |
+| 4 | Polish, onboarding, launch-at-login | Not planned — personal single-user tool |
+| 5 | Route simulation | Not built — the architecture supports it if wanted later |
 
 ## Repository layout
 
@@ -57,6 +57,21 @@ The session holds the location for as long as it runs. Press Ctrl-C to end it, o
 
 See [docs/setup.md](docs/setup.md) for first-run requirements and
 [docs/troubleshooting.md](docs/troubleshooting.md) when something fails.
+
+## Daily use
+
+Start the helper (menu bar, no Dock icon):
+
+```bash
+open build/HelperDD/Build/Products/Debug/LocationSimulatorHelper.app
+```
+
+Then open Location Simulator on the iPhone, pick a place, and tap **Set Location**. Keep the
+iPhone connected by cable and unlocked while using it.
+
+Nothing can leave the phone stranded on a simulated location: the simulation exists only while
+the helper's device session is alive, so quitting the helper, unplugging, or a crash all return
+the phone to real GPS within about a second.
 
 ## Requirements
 
