@@ -91,6 +91,10 @@ final class HelperCoordinator {
             serverPort = await server.port
             append("Helper ready on port \(serverPort.map(String.init) ?? "?").")
 
+            // A previous helper that was SIGKILLed (or crashed) cannot have stopped its own
+            // session, and a leftover one would both hold the device and keep simulating.
+            await reapOrphanedSessions()
+
             // Bring the device session up now rather than on the first location request.
             // Installing and launching the agent measured at 30 s to over 2 minutes, which is
             // far too long to sit behind a button tap. Starting it here means the first tap is
@@ -99,6 +103,46 @@ final class HelperCoordinator {
             await prewarmSession()
         } catch {
             report(error: "Could not start the local service: \(error.localizedDescription)")
+        }
+    }
+
+    /// Terminates `xcodebuild` agent sessions left behind by a previous helper process.
+    ///
+    /// Matching is deliberately narrow — the command line must name *this* project and the agent
+    /// test specifically — so an unrelated build or test run of the user's own is never killed.
+    private func reapOrphanedSessions() async {
+        guard let projectPath = locator.locate() else { return }
+
+        let listing = try? await ProcessRunner.run(
+            executable: "/bin/ps",
+            arguments: ["-Ao", "pid=,command="]
+        )
+        guard let listing, listing.terminationStatus == 0 else { return }
+
+        let marker = "-only-testing:LocationAgentUITests/LocationAgentTests/testRunAgent"
+        var reaped = 0
+
+        for line in listing.standardOutput.split(separator: "\n") {
+            let text = String(line)
+            guard text.contains("xcodebuild"),
+                  text.contains(marker),
+                  text.contains(projectPath)
+            else { continue }
+
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            guard let pidText = trimmed.split(separator: " ").first,
+                  let pid = pid_t(pidText),
+                  pid != ProcessInfo.processInfo.processIdentifier
+            else { continue }
+
+            kill(pid, SIGINT)
+            reaped += 1
+        }
+
+        if reaped > 0 {
+            append("Cleaned up \(reaped) leftover device session\(reaped == 1 ? "" : "s") from a previous run.")
+            // Give the device a moment to release before a new session claims it.
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 

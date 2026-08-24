@@ -26,9 +26,36 @@ struct LocationSimulatorHelperApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = HelperCoordinator()
+    private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installSignalHandlers()
         Task { await coordinator.start() }
+    }
+
+    /// Ends the device session on SIGTERM/SIGINT as well as on a normal Quit.
+    ///
+    /// `applicationWillTerminate` does not run for a signal, so `pkill` or a Ctrl-C in the
+    /// terminal used to leave the `xcodebuild` session orphaned — still holding the device, and
+    /// still simulating whatever location was last applied, with no helper left to stop it.
+    /// SIGKILL cannot be caught; `HelperCoordinator` reaps leftovers at launch to cover that.
+    private func installSignalHandlers() {
+        for signalNumber in [SIGTERM, SIGINT] {
+            // The default disposition must be ignored, or the process dies before the
+            // dispatch source ever fires.
+            signal(signalNumber, SIG_IGN)
+
+            let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
+            source.setEventHandler { [weak self] in
+                guard let self else { exit(0) }
+                Task { @MainActor in
+                    await self.coordinator.shutdown()
+                    exit(0)
+                }
+            }
+            source.resume()
+            signalSources.append(source)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

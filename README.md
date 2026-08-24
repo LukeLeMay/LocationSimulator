@@ -69,9 +69,13 @@ open build/HelperDD/Build/Products/Debug/LocationSimulatorHelper.app
 Then open Location Simulator on the iPhone, pick a place, and tap **Set Location**. Keep the
 iPhone connected by cable and unlocked while using it.
 
-Nothing can leave the phone stranded on a simulated location: the simulation exists only while
-the helper's device session is alive, so quitting the helper, unplugging, or a crash all return
-the phone to real GPS within about a second.
+To stop: click the menu bar icon and choose **Quit**, or `pkill -x LocationSimulatorHelper`.
+Either one ends the device session, which is what returns the phone to real GPS.
+
+The simulation exists only while the helper's device session is alive, so unplugging the cable or
+a crash also returns the phone to real GPS within about a second. The one case that needs help is
+`kill -9`, which no process can intercept — it can leave the session running. The helper detects
+and clears such leftovers the next time it starts.
 
 ## Requirements
 
