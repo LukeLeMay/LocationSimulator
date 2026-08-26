@@ -33,30 +33,42 @@ LocationSimulator/
 └── docs/             architecture · setup · troubleshooting
 ```
 
-## Quick start (Phase 1)
+## Setup
+
+Connect your iPhone by USB, unlock it, and run:
 
 ```bash
-./scripts/bootstrap.sh
+./scripts/setup.sh
 ```
 
-Connect and unlock your iPhone, then:
+That checks your toolchain, generates the Xcode projects, builds all three pieces, and installs
+the app on the phone. It names the exact fix for anything missing rather than failing generically.
+
+Then start the helper:
 
 ```bash
-./scripts/poc-set-location.sh build
+./scripts/run.sh
 ```
+
+Four steps remain that **must** be done by hand, because iOS requires a person for each:
+
+1. Open **Location Simulator** on the iPhone
+2. Tap **Allow** for Local Network access
+3. Click the menu bar arrow on the Mac, then **Show** under *Pairing code*
+4. Type that code into the app
+
+Once only. `./scripts/run.sh stop` shuts everything down and returns the phone to real GPS.
+
+See [docs/setup.md](docs/setup.md) for the manual walkthrough and
+[docs/troubleshooting.md](docs/troubleshooting.md) when something fails.
+
+### Command-line only
+
+The proof-of-concept driver still works without the apps:
 
 ```bash
 ./scripts/poc-set-location.sh set --lat 35.9606 --lon -83.9207 --hold 120
 ```
-
-The session holds the location for as long as it runs. Press Ctrl-C to end it, or:
-
-```bash
-./scripts/poc-set-location.sh reset
-```
-
-See [docs/setup.md](docs/setup.md) for first-run requirements and
-[docs/troubleshooting.md](docs/troubleshooting.md) when something fails.
 
 ## Daily use
 
