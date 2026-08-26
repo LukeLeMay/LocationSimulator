@@ -98,3 +98,12 @@ and clears such leftovers the next time it starts.
 
 Machine-specific values (your team ID, bundle prefix, device UDID) are auto-detected into
 `device-agent/Config/Local.xcconfig`, which is gitignored. Nothing identifying is committed.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+This is a developer utility built on Apple's public `XCUIDevice.location` API. It requires
+Developer Mode, a cable, and Xcode, and Core Location continues to report every simulated fix as
+`isSimulatedBySoftware`. It does not conceal simulation and is not intended to defeat anything
+that checks for it.
