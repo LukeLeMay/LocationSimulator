@@ -1,5 +1,9 @@
 # Xcode / build
 build/
+# SwiftPM build products — 44 MB of module caches with absolute paths baked in.
+.build/
+.swiftpm/
+Package.resolved
 DerivedData/
 *.xcodeproj/
 *.xcworkspace/
