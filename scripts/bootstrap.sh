@@ -18,32 +18,83 @@ command -v xcodegen >/dev/null 2>&1 || {
   exit 1
 }
 
+# Lists the codesigning identity names from `security find-identity` output on stdin.
+# Split out from the keychain call so the parsing can be tested with fabricated input —
+# see scripts/test-bootstrap.sh.
+parse_identities() {
+  grep -E '"(Apple Development|iPhone Developer)' | sed -E 's/.*"(.*)".*/\1/'
+}
+
+# Reads the 10-character team ID out of a certificate's organizational unit.
+team_for_identity() {
+  security find-certificate -c "$1" -p 2>/dev/null \
+    | openssl x509 -noout -subject 2>/dev/null \
+    | tr ',/' '\n\n' | sed -nE 's/.*OU=([A-Z0-9]{10}).*/\1/p' | head -1
+}
+
 if [[ -f "$CONFIG" ]]; then
   echo "==> Config/Local.xcconfig already exists; leaving it untouched."
 else
-  echo "==> Discovering your Apple Development team ID..."
-  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
-    | grep -E '"(Apple Development|iPhone Developer)' \
-    | head -1 | sed -E 's/.*"(.*)".*/\1/')"
+  if [[ -n "${LOCSIM_TEAM_ID:-}" ]]; then
+    # Explicit override, for people who belong to more than one team.
+    if [[ ! "$LOCSIM_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+      echo "error: LOCSIM_TEAM_ID=\"$LOCSIM_TEAM_ID\" is not a valid team ID." >&2
+      echo "       A team ID is exactly 10 characters, letters and digits." >&2
+      exit 1
+    fi
+    TEAM_ID="$LOCSIM_TEAM_ID"
+    echo "==> Using team $TEAM_ID from LOCSIM_TEAM_ID."
+  else
+    echo "==> Discovering your Apple Development team..."
 
-  if [[ -z "$IDENTITY" ]]; then
-    echo "error: no Apple Development signing identity found in your keychain." >&2
-    echo "       Open Xcode > Settings > Accounts, add your Apple ID, then re-run." >&2
-    exit 1
+    IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null | parse_identities)"
+    if [[ -z "$IDENTITIES" ]]; then
+      echo "error: no Apple Development signing identity found in your keychain." >&2
+      echo "       Open Xcode > Settings > Accounts, add your Apple ID, then re-run." >&2
+      exit 1
+    fi
+
+    # Collect every distinct team, so belonging to two of them is caught rather than
+    # silently resolved to whichever happened to be listed first.
+    TEAMS=""
+    while IFS= read -r identity; do
+      [[ -n "$identity" ]] || continue
+      team="$(team_for_identity "$identity")"
+      [[ -n "$team" ]] || continue
+      case "$TEAMS" in
+        *"$team"*) ;;
+        *) TEAMS="${TEAMS}${team}"$'\t'"${identity}"$'\n' ;;
+      esac
+    done <<< "$IDENTITIES"
+
+    TEAM_COUNT="$(printf '%s' "$TEAMS" | grep -c . || true)"
+
+    if [[ "$TEAM_COUNT" -eq 0 ]]; then
+      echo "error: found a signing identity but could not read its team ID." >&2
+      echo "       Copy Config/Local.xcconfig.example to Config/Local.xcconfig and fill it in," >&2
+      echo "       or re-run with: LOCSIM_TEAM_ID=XXXXXXXXXX scripts/bootstrap.sh" >&2
+      exit 1
+    fi
+
+    if [[ "$TEAM_COUNT" -gt 1 ]]; then
+      # Guessing here would sign with the wrong team, or collide with bundle identifiers
+      # already registered to an employer. Better to stop and let the user choose.
+      echo "error: this Mac has signing identities for $TEAM_COUNT different teams:" >&2
+      echo >&2
+      printf '%s' "$TEAMS" | while IFS=$'\t' read -r team identity; do
+        [[ -n "$team" ]] && printf '       %s   %s\n' "$team" "$identity" >&2
+      done
+      echo >&2
+      echo "       Pick one and re-run, for example:" >&2
+      echo "         LOCSIM_TEAM_ID=$(printf '%s' "$TEAMS" | head -1 | cut -f1) scripts/setup.sh" >&2
+      exit 1
+    fi
+
+    TEAM_ID="$(printf '%s' "$TEAMS" | head -1 | cut -f1)"
   fi
 
-  TEAM_ID="$(security find-certificate -c "$IDENTITY" -p 2>/dev/null \
-    | openssl x509 -noout -subject 2>/dev/null \
-    | tr ',/' '\n\n' | sed -nE 's/.*OU=([A-Z0-9]{10}).*/\1/p' | head -1)"
-
-  if [[ -z "$TEAM_ID" ]]; then
-    echo "error: found identity \"$IDENTITY\" but could not read its team ID." >&2
-    echo "       Copy Config/Local.xcconfig.example to Config/Local.xcconfig and fill it in." >&2
-    exit 1
-  fi
-
-  # A per-machine suffix keeps bundle identifiers from colliding with someone else's
-  # registration on a free/personal team.
+  # A per-team suffix keeps bundle identifiers from colliding with someone else's
+  # registration, since app IDs are globally unique across all of Apple's developers.
   SUFFIX="$(echo "$TEAM_ID" | tr 'A-Z' 'a-z')"
 
   mkdir -p "$(dirname "$CONFIG")"

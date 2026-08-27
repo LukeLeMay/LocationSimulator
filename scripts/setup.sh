@@ -43,7 +43,25 @@ ok "Xcode at $DEVELOPER_DIR"
 XCODE_VERSION="$(xcodebuild -version 2>/dev/null | head -1)"
 [[ -n "$XCODE_VERSION" ]] || fail "xcodebuild is not working." \
   "Open Xcode once and accept its licence, or run: sudo xcodebuild -license accept"
+
+# Xcode 15 is the real floor: the apps use @Observable and the SwiftUI MapKit types
+# (MapCameraPosition, MapReader), all of which need the Swift 5.9 / iOS 17 SDK toolchain.
+# Without this check an older Xcode produces a wall of unrelated-looking Swift errors.
+XCODE_MAJOR="$(printf '%s' "$XCODE_VERSION" | sed -nE 's/^Xcode ([0-9]+).*/\1/p')"
+if [[ -n "$XCODE_MAJOR" ]] && (( XCODE_MAJOR < 15 )); then
+  fail "$XCODE_VERSION is too old — this project needs Xcode 15 or newer." \
+       "It uses @Observable and SwiftUI's MapKit types, which require the" \
+       "Swift 5.9 / iOS 17 SDK toolchain. Update Xcode from the App Store."
+fi
 ok "$XCODE_VERSION"
+
+# The helper itself targets macOS 14, so an older host can build it but never run it.
+MACOS_MAJOR="$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)"
+if [[ -n "$MACOS_MAJOR" ]] && (( MACOS_MAJOR < 14 )); then
+  fail "macOS $(sw_vers -productVersion) is too old — the helper needs macOS 14 or newer." \
+       "Everything else would build, but the menu bar helper would refuse to launch."
+fi
+ok "macOS $(sw_vers -productVersion)"
 
 if ! command -v xcodegen >/dev/null 2>&1; then
   fail "xcodegen is not installed." \
@@ -165,7 +183,29 @@ else
   warn "Open Xcode and run the LocationSimulator scheme once on the device."
 fi
 
-# ---------------------------------------------------------------- 5. done
+# ---------------------------------------------------------------- 5. expiry
+# Development provisioning profiles expire, and how soon is the clearest signal of which
+# kind of Apple account this is: a free one issues 7-day profiles, a paid one about a year.
+# Saying so now saves a confusing "it stopped working" a week from today.
+PROFILE="$APP_PATH/embedded.mobileprovision"
+if [[ -f "$PROFILE" ]] && security cms -D -i "$PROFILE" > /tmp/locsim-profile.plist 2>/dev/null; then
+  EXPIRY_RAW="$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' /tmp/locsim-profile.plist 2>/dev/null)"
+  if [[ -n "$EXPIRY_RAW" ]]; then
+    EXPIRY_EPOCH="$(date -j -f "%a %b %d %T %Z %Y" "$EXPIRY_RAW" "+%s" 2>/dev/null || echo "")"
+    if [[ -n "$EXPIRY_EPOCH" ]]; then
+      DAYS_LEFT=$(( (EXPIRY_EPOCH - $(date +%s)) / 86400 ))
+      if (( DAYS_LEFT <= 14 )); then
+        warn "These builds expire in $DAYS_LEFT days — that is a free Apple ID's 7-day cadence."
+        warn "Re-run scripts/setup.sh when the app stops launching. A paid account lasts a year."
+      else
+        ok "Builds valid for $DAYS_LEFT days"
+      fi
+    fi
+  fi
+  rm -f /tmp/locsim-profile.plist
+fi
+
+# ---------------------------------------------------------------- 6. done
 cat <<EOF
 
 ${GREEN}${BOLD}Setup complete.${RESET}

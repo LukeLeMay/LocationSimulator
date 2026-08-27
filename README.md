@@ -91,10 +91,38 @@ and clears such leftovers the next time it starts.
 
 ## Requirements
 
-* macOS with full Xcode installed and an Apple ID signed in
-* An iPhone running iOS 16.4 or later, paired and trusting this Mac
+* **macOS 14 or newer**, with **full Xcode 15 or newer** (not just Command Line Tools) and an
+  Apple ID signed in
+* An iPhone running **iOS 17 or newer**, paired and trusting this Mac
 * Developer Mode enabled on the iPhone
 * `xcodegen` (`brew install xcodegen`)
+* A **cable**. The iPhone talks to the Mac over the link the cable provides.
+
+`setup.sh` checks all of these and names the specific fix for whichever is missing.
+
+### If you belong to more than one Apple Developer team
+
+Setup stops and lists them rather than guessing, since picking wrong would sign with the wrong
+team or collide with bundle identifiers already registered to an employer. Choose one:
+
+```bash
+LOCSIM_TEAM_ID=XXXXXXXXXX ./scripts/setup.sh
+```
+
+### Free Apple ID
+
+A free Apple ID works, but its provisioning profiles last **7 days** rather than a year. Setup
+reports how long your builds are valid; when they expire, re-run `./scripts/setup.sh`.
+
+This path is untested — it has only been run against a paid account — so if you hit something
+odd on a free one, that is the likeliest reason.
+
+### What this cannot be
+
+There is no way to distribute this as an app someone just installs. The location is applied by
+`XCUIDevice.location`, an XCTest API that only works inside a live UI-test session started by
+`xcodebuild` over a cable. TestFlight and the App Store can carry the iPhone app, but the app
+alone does nothing — anyone using this needs a Mac with Xcode.
 
 Machine-specific values (your team ID, bundle prefix, device UDID) are auto-detected into
 `device-agent/Config/Local.xcconfig`, which is gitignored. Nothing identifying is committed.
