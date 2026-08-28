@@ -33,10 +33,27 @@ if [[ -z "$DEVELOPER_DIR" ]]; then
        "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
 fi
 if [[ "$DEVELOPER_DIR" != *"Xcode.app"* ]]; then
-  fail "xcode-select points at \"$DEVELOPER_DIR\", which is the Command Line Tools." \
-       "This project needs full Xcode — it builds an XCUITest bundle, which the" \
-       "Command Line Tools package does not include. Install Xcode, then run:" \
-       "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+  # Two very different problems produce this, and they need different fixes. Installing
+  # Homebrew pulls in the Command Line Tools, which then win even when Xcode is present —
+  # so "not selected" is at least as likely as "not installed".
+  FOUND_XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)"
+  if [[ -n "$FOUND_XCODE" ]]; then
+    fail "Xcode is installed at $FOUND_XCODE, but xcode-select points at the Command Line Tools." \
+         "" \
+         "Point it at Xcode (this asks for your Mac password):" \
+         "  sudo xcode-select -s $FOUND_XCODE/Contents/Developer" \
+         "" \
+         "Then open Xcode once to accept its licence and run this again."
+  else
+    fail "Full Xcode is not installed — xcode-select points at the Command Line Tools." \
+         "" \
+         "This project builds an XCUITest bundle, which the Command Line Tools package" \
+         "does not include. Install Xcode from the App Store (about 15 GB), open it once" \
+         "to accept the licence, then run this again." \
+         "" \
+         "If Xcode is installed somewhere other than /Applications, point at it with:" \
+         "  sudo xcode-select -s /path/to/Xcode.app/Contents/Developer"
+  fi
 fi
 ok "Xcode at $DEVELOPER_DIR"
 

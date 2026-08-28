@@ -91,6 +91,27 @@ App**.
 
 ---
 
+### `xcode-select points at "/Library/Developer/CommandLineTools"`
+
+Installing Homebrew pulls in the Command Line Tools, and they take precedence over Xcode even
+when Xcode is installed. Check which situation you are in:
+
+```bash
+ls -d /Applications/Xcode*.app 2>/dev/null || echo "Xcode is NOT installed"
+```
+
+If it prints a path, Xcode is there and only needs selecting:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
+
+Then open Xcode once to accept its licence. If it says Xcode is not installed, get it from the
+App Store first — the Command Line Tools package does not include the iOS platform or the XCTest
+frameworks this project builds against.
+
+---
+
 ### `Password authentication is not supported for Git operations`
 
 Cloning a private repository with your GitHub account password. GitHub removed support for that
