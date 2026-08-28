@@ -35,8 +35,10 @@ LocationSimulator/
 
 ## Setup
 
-**Setting this up on a new Mac?** Follow [docs/first-time.md](docs/first-time.md) — it starts
-from installing Xcode and covers the steps below in order.
+**Setting this up on a new Mac? Start with [docs/first-time.md](docs/first-time.md).** It walks
+through all twelve steps in the order that works — including the two that break if you do them
+the other way round (Homebrew quietly takes `xcode-select` away from Xcode, and Developer Mode
+stays hidden until the phone has met a Mac running Xcode).
 
 If Xcode, `xcodegen`, and Developer Mode are already in place: connect your iPhone by USB,
 unlock it, and run:

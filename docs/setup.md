@@ -1,6 +1,15 @@
-# Setup
+# Setup (reference)
 
-Everything here is a one-time step unless noted. Paths are accurate for iOS 16.4+ and Xcode 26.
+**Setting up for the first time? Use [first-time.md](first-time.md) instead** — it covers these
+steps in the order that actually works, including the two orderings that break if reversed.
+
+This page is the per-topic reference: what each requirement is for, and how to check it on its
+own.
+
+Everything here is a one-time step unless noted.
+
+Requirements: **macOS 14+**, **Xcode 15+**, **iOS 17+**. (`XCUIDevice.location` itself needs only
+iOS 16.4, but the apps use SwiftUI APIs introduced in iOS 17.)
 
 ## 1. Install Xcode (not just Command Line Tools)
 
