@@ -214,6 +214,28 @@ phone does not answer, you get a real error rather than a false success.
 
 **Keep the phone plugged in and unlocked** while you use it. The connection runs over the cable.
 
+**The Mac has to stay awake.** The simulated location exists only while the Mac's session is
+alive, so anything that sleeps the Mac ends it — and your phone returns to real GPS about a
+second later. Closing the lid sleeps the Mac, and macOS offers no way to prevent that. Two things
+do work:
+
+* **Clamshell mode** — lid closed, but connected to power *and* an external display. macOS keeps
+  the Mac fully awake, and the session survives.
+* **Lid open**, with idle sleep held off:
+
+  ```bash
+  caffeinate -dis
+  ```
+
+  Leave that running in a terminal; Ctrl-C when you are done.
+
+Check how long your Mac waits before sleeping — a short timer will end sessions while you are
+simply away from the keyboard:
+
+```bash
+pmset -g custom | grep -A6 "AC Power" | grep " sleep"
+```
+
 **Nothing can strand your phone** on a fake location. The simulation exists only while the Mac's
 session is alive, so quitting the helper, unplugging the cable, closing your laptop, or a crash
 all return the phone to real GPS within about a second.
