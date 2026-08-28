@@ -44,10 +44,21 @@ If you do not have [Homebrew](https://brew.sh):
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-Then:
+**Read what it prints when it finishes.** On Apple Silicon, Homebrew installs to `/opt/homebrew`,
+which is not on your `PATH` until you add it — so `brew` is "command not found" until you do. The
+installer prints two or three lines under *Next steps* with your own username already filled in.
+Run them. They look like this:
 
 ```bash
-brew install xcodegen
+echo >> ~/.zprofile
+echo 'eval "$(/opt/homebrew/bin/brew shellenv zsh)"' >> ~/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+```
+
+Confirm it worked, then install the one dependency:
+
+```bash
+brew --version && brew install xcodegen
 ```
 
 `xcodegen` generates the Xcode projects from specs in the repository, so no `.xcodeproj` files

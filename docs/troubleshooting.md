@@ -129,6 +129,26 @@ that in place of the password.
 
 ---
 
+### `brew: command not found` right after installing Homebrew
+
+On Apple Silicon, Homebrew installs to `/opt/homebrew`, which is not on your `PATH` until you add
+it. The installer prints the commands to do that under *Next steps* — they are easy to scroll
+past. Run them:
+
+```bash
+echo >> ~/.zprofile
+echo 'eval "$(/opt/homebrew/bin/brew shellenv zsh)"' >> ~/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+```
+
+Then `brew --version` should work.
+
+**Immediately afterwards, re-check `xcode-select -p`.** Installing Homebrew also installs Apple's
+Command Line Tools, which take precedence over Xcode — this is the most common cause of the next
+failure people hit.
+
+---
+
 ### `xcodegen: command not found`
 
 ```bash
