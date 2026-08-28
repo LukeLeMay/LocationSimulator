@@ -91,6 +91,23 @@ App**.
 
 ---
 
+### `Password authentication is not supported for Git operations`
+
+Cloning a private repository with your GitHub account password. GitHub removed support for that
+in 2021 — the password is not the credential Git wants.
+
+```bash
+brew install gh && gh auth login
+```
+
+Pick **GitHub.com ▸ HTTPS ▸ Yes** (authenticate Git operations) **▸ Login with a web browser**.
+Then clone again.
+
+Alternatively, generate a token at **github.com/settings/tokens** with the **repo** scope and use
+that in place of the password.
+
+---
+
 ### `xcodegen: command not found`
 
 ```bash

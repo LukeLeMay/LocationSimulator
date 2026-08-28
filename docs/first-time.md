@@ -69,6 +69,30 @@ confirm **Turn On** after it comes back.
 
 ## 6. Clone and set up
 
+This repository is private, so Git needs a credential first. **GitHub does not accept your
+account password** for Git operations — it stopped supporting that in 2021, and entering it
+gives you:
+
+```
+remote: Invalid username or token. Password authentication is not supported for Git operations.
+```
+
+The simplest fix, using a tool you may want anyway:
+
+```bash
+brew install gh && gh auth login
+```
+
+Choose **GitHub.com**, then **HTTPS**, answer **Yes** to authenticating Git operations, and
+**Login with a web browser**. That configures Git's credential helper once and for good.
+
+Prefer not to install it? Create a token at **github.com/settings/tokens** (Tokens classic ▸
+Generate new token ▸ tick the **repo** scope) and paste the token *as the password* when Git
+asks. Or clone over SSH if you already have keys set up:
+`git clone git@github.com:Contemptt1/LocationSimulator.git`
+
+Then:
+
 ```bash
 git clone https://github.com/Contemptt1/LocationSimulator.git
 ```
