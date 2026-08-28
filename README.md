@@ -35,7 +35,11 @@ LocationSimulator/
 
 ## Setup
 
-Connect your iPhone by USB, unlock it, and run:
+**Setting this up on a new Mac?** Follow [docs/first-time.md](docs/first-time.md) — it starts
+from installing Xcode and covers the steps below in order.
+
+If Xcode, `xcodegen`, and Developer Mode are already in place: connect your iPhone by USB,
+unlock it, and run:
 
 ```bash
 ./scripts/setup.sh
