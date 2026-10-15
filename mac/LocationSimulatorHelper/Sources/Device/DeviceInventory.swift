@@ -12,17 +12,25 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     let osVersion: String
     let developerModeEnabled: Bool
     let paired: Bool
-    /// True when CoreDevice currently holds a tunnel to the device.
-    let reachable: Bool
+    /// Whether CoreDevice currently holds a tunnel to the device.
+    ///
+    /// **Not a reachability test.** CoreDevice raises the tunnel on demand, so a perfectly
+    /// well-connected phone sitting idle reports `disconnected`. Treating this as "unplugged"
+    /// produces confident, wrong diagnoses. Use `DeviceInventory.probeReachable` instead; this
+    /// is kept only as a display hint.
+    let tunnelConnected: Bool
     let transport: String?
 
     var displayName: String {
         name.isEmpty ? marketingName : name
     }
 
-    /// Everything that must be true before a simulation session can start.
-    var isReadyForSimulation: Bool {
-        paired && reachable && developerModeEnabled
+    /// The prerequisites that can be read from `devicectl`'s listing alone.
+    ///
+    /// Reachability is deliberately excluded: it cannot be determined from the listing and has
+    /// to be probed. See `DeviceInventory.probeReachable`.
+    var meetsStaticRequirements: Bool {
+        paired && developerModeEnabled
     }
 }
 
@@ -75,6 +83,23 @@ struct DeviceInventory {
         return try parse(data)
     }
 
+    /// Actively checks whether the device can be talked to right now.
+    ///
+    /// Runs a cheap read-only command and treats success as reachable. This is the only
+    /// dependable signal: it also brings the tunnel up, which is exactly what any real work
+    /// needs anyway. The first call after a reboot or an iOS update is slower, because
+    /// CoreDevice mounts the developer disk image as part of it.
+    func probeReachable(udid: String, timeout: Int = 30) async -> Bool {
+        let result = try? await ProcessRunner.run(
+            executable: "/usr/bin/xcrun",
+            arguments: [
+                "devicectl", "--timeout", String(timeout), "--quiet",
+                "device", "info", "lockState", "--device", udid,
+            ]
+        )
+        return result?.terminationStatus == 0
+    }
+
     func parse(_ data: Data) throws -> [DiscoveredDevice] {
         guard
             let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -102,7 +127,7 @@ struct DeviceInventory {
                 osVersion: properties["osVersionNumber"] as? String ?? "unknown",
                 developerModeEnabled: (properties["developerModeStatus"] as? String) == "enabled",
                 paired: (connection["pairingState"] as? String) == "paired",
-                reachable: (connection["tunnelState"] as? String) == "connected",
+                tunnelConnected: (connection["tunnelState"] as? String) == "connected",
                 transport: connection["transportType"] as? String
             )
         }

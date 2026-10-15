@@ -31,6 +31,8 @@ final class HelperCoordinator {
     private var isShuttingDown = false
     /// Held while a device session is live. See `holdSystemAwake()`.
     private var activityAssertion: NSObjectProtocol?
+    /// Result of the last active reachability probe; nil until one has run.
+    private(set) var selectedDeviceReachable: Bool?
     private static let maxRestartAttempts = 3
 
     struct LogLine: Identifiable {
@@ -177,7 +179,7 @@ final class HelperCoordinator {
     /// A failure here is not worth surfacing as an error: the device may simply not be
     /// connected yet, and the next location request will report the real reason precisely.
     private func prewarmSession() async {
-        guard let device = selectedDevice, device.isReadyForSimulation else { return }
+        guard let device = selectedDevice, device.meetsStaticRequirements else { return }
         if case .failure(let failure) = await ensureSessionRunning() {
             append("Agent not started yet: \(failure.message)")
         }
@@ -199,7 +201,19 @@ final class HelperCoordinator {
             lastError = nil
         } catch {
             report(error: error.localizedDescription)
+            return
         }
+        await probeSelectedDevice()
+    }
+
+    /// Reachability cannot be read from devicectl's listing — an idle but perfectly connected
+    /// phone reports its tunnel as disconnected — so it is probed separately.
+    private func probeSelectedDevice() async {
+        guard let device = selectedDevice, device.meetsStaticRequirements else {
+            selectedDeviceReachable = nil
+            return
+        }
+        selectedDeviceReachable = await inventory.probeReachable(udid: device.udid)
     }
 
     func selectDevice(_ device: DiscoveredDevice) {
@@ -230,8 +244,16 @@ final class HelperCoordinator {
             return .failure(.noDevice)
         }
         guard device.paired else { return .failure(.notPaired(device.displayName)) }
-        guard device.reachable else { return .failure(.unreachable(device.displayName)) }
         guard device.developerModeEnabled else { return .failure(.developerModeDisabled(device.displayName)) }
+
+        // Probe rather than trust the listing. This also raises the tunnel, which the session
+        // needs a moment later anyway.
+        if selectedDeviceReachable != true {
+            selectedDeviceReachable = await inventory.probeReachable(udid: device.udid)
+        }
+        guard selectedDeviceReachable == true else {
+            return .failure(.unreachable(device.displayName))
+        }
 
         if await session.isRunning { return .success(()) }
 
@@ -288,7 +310,8 @@ final class HelperCoordinator {
     /// session is the intended outcome.
     private func restartSessionIfNeeded() async {
         guard !isShuttingDown else { return }
-        guard let device = selectedDevice, device.isReadyForSimulation else { return }
+        guard let device = selectedDevice, device.meetsStaticRequirements else { return }
+        _ = device
         guard restartAttempts < Self.maxRestartAttempts else { return }
 
         restartAttempts += 1
@@ -459,7 +482,7 @@ final class HelperCoordinator {
         return HelperStatus(
             helperVersion: Bundle.main.shortVersion,
             deviceName: device?.displayName,
-            deviceConnected: device?.reachable ?? false,
+            deviceConnected: selectedDeviceReachable ?? false,
             developerModeEnabled: device?.developerModeEnabled,
             sessionActive: running,
             // Only report a location when a session is live and the device has confirmed the

@@ -72,7 +72,7 @@ struct MenuBarContentView: View {
                     Text(device.displayName)
                     Text(readinessDescription(for: device))
                         .font(.caption2)
-                        .foregroundStyle(device.isReadyForSimulation ? Color.secondary : Color.orange)
+                        .foregroundStyle(device.meetsStaticRequirements ? Color.secondary : Color.orange)
                 }
                 Spacer()
             }
@@ -84,9 +84,12 @@ struct MenuBarContentView: View {
     /// Says exactly which prerequisite is missing rather than a generic "not ready".
     private func readinessDescription(for device: DiscoveredDevice) -> String {
         if !device.paired { return "Not paired — tap Trust on the iPhone" }
-        if !device.reachable { return "Not reachable — reconnect and unlock" }
         if !device.developerModeEnabled {
             return "Developer Mode off — Settings ▸ Privacy & Security"
+        }
+        // Reachability is only known for the selected device, since checking costs a probe.
+        if device.id == coordinator.selectedDevice?.id, coordinator.selectedDeviceReachable == false {
+            return "Not reachable — reconnect and unlock"
         }
         return "iOS \(device.osVersion) · ready"
     }
