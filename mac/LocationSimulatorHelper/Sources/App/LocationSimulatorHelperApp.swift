@@ -29,6 +29,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // macOS reclaims apps it believes are idle. This is a menu bar app with no windows, so
+        // from the outside it looks like it is doing nothing — and it was being terminated about
+        // a minute after launch, cleanly and with exit code 0, which read as a mystery rather
+        // than the system doing exactly what it had been told it could.
+        //
+        // The work it is really doing — supervising a device session that holds a simulated
+        // location in place — is invisible to the system unless we say otherwise.
+        ProcessInfo.processInfo.disableSuddenTermination()
+        ProcessInfo.processInfo.disableAutomaticTermination("Supervising an iPhone location session")
+
         installSignalHandlers()
         Task { await coordinator.start() }
     }

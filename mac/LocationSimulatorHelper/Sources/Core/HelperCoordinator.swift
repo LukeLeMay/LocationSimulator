@@ -29,6 +29,8 @@ final class HelperCoordinator {
     /// locked, Developer Mode off) does not cause an endless relaunch loop.
     private var restartAttempts = 0
     private var isShuttingDown = false
+    /// Held while a device session is live. See `holdSystemAwake()`.
+    private var activityAssertion: NSObjectProtocol?
     private static let maxRestartAttempts = 3
 
     struct LogLine: Identifiable {
@@ -146,6 +148,30 @@ final class HelperCoordinator {
         }
     }
 
+    // MARK: - Keeping the Mac awake
+
+    /// Tells the system this process is doing user-initiated work that must not be interrupted.
+    ///
+    /// Two things depend on it. The simulated location only exists while the session below is
+    /// alive, so letting the Mac idle-sleep silently reverts the phone — which looks like the
+    /// tool failing rather than the Mac doing its job. And an app the system considers idle is
+    /// a candidate for automatic termination, which is what was killing this one.
+    ///
+    /// This does not and cannot prevent lid-close sleep; nothing can.
+    private func holdSystemAwake() {
+        guard activityAssertion == nil else { return }
+        activityAssertion = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "Holding a simulated location on the connected iPhone"
+        )
+    }
+
+    private func releaseSystemAwake() {
+        guard let assertion = activityAssertion else { return }
+        ProcessInfo.processInfo.endActivity(assertion)
+        activityAssertion = nil
+    }
+
     /// Starts the device session ahead of time, ignoring failures.
     ///
     /// A failure here is not worth surfacing as an error: the device may simply not be
@@ -159,6 +185,7 @@ final class HelperCoordinator {
 
     func shutdown() async {
         isShuttingDown = true
+        releaseSystemAwake()
         await session.stop()
         await server.stop()
     }
@@ -238,9 +265,11 @@ final class HelperCoordinator {
         case .running:
             // A session that reached the agent is healthy; forget earlier failures.
             restartAttempts = 0
+            holdSystemAwake()
         case .idle, .failed:
             await state.sessionEnded()
             confirmedLocation = nil
+            releaseSystemAwake()
             await restartSessionIfNeeded()
         default:
             break

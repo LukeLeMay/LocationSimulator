@@ -28,5 +28,9 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Location Simulator Helper accepts requests from the Location Simulator app on your iPhone over your local network.</string>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
 </dict>
 </plist>

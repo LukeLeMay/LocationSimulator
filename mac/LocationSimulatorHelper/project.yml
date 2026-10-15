@@ -40,6 +40,11 @@ targets:
         CFBundleShortVersionString: "0.1"
         # Menu-bar only: no Dock icon, no main window.
         LSUIElement: true
+        # Both default to true against a modern SDK, which is what let macOS quit this app
+        # while it was holding a device session. The runtime calls in AppDelegate cover the
+        # same ground; declaring them here also covers the window before those calls run.
+        NSSupportsSuddenTermination: false
+        NSSupportsAutomaticTermination: false
         NSLocalNetworkUsageDescription: >-
           Location Simulator Helper accepts requests from the Location Simulator app on your
           iPhone over your local network.
