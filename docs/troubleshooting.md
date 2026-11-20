@@ -38,6 +38,33 @@ identifier.
 
 ---
 
+### It worked yesterday, and now Set Location says the iPhone never confirmed
+
+The app reports `Not applied` and the helper has been running fine. Nothing is wrong with the
+cable or the connection: the Mac only gets as far as that message *after* successfully writing the
+location into the agent's container on the phone, which requires the phone to be connected,
+unlocked and the agent installed.
+
+What is missing is the agent app *running*. The common cause is an expired development
+provisioning profile — a free Apple ID issues 7-day ones, and when one lapses the app stays
+installed but iOS refuses to launch it. Working one evening and failing the next morning is
+exactly that boundary.
+
+```bash
+./scripts/setup.sh
+./scripts/run.sh
+```
+
+Setup re-signs and reinstalls the agent. Click the location arrow in the menu bar to confirm the
+diagnosis first if you like — an expired profile usually shows as
+`The device session ended unexpectedly (exit 65)`.
+
+Two other things turn the agent off the same way, and the same re-run fixes both: an iOS update
+can reset **Developer Mode** (Settings ▸ Privacy & Security ▸ Developer Mode), and it can drop the
+certificate's trust (Settings ▸ General ▸ VPN & Device Management ▸ *your Apple ID* ▸ Trust).
+
+---
+
 ### `Untrusted Developer` on the iPhone
 
 The build installed but iOS will not launch a certificate it has not been told to trust.

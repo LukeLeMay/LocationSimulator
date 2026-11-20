@@ -415,16 +415,25 @@ final class HelperCoordinator {
             timeout: isColdStart ? 120 : 20
         )
         guard confirmed else {
+            // Delivery already succeeded above. `devicectl device copy to` only writes into the
+            // agent's data container when the device is connected, unlocked and the runner app
+            // is installed — so none of those can be the cause here, and naming them would send
+            // people to check a cable that is provably fine. What is missing is the agent
+            // *running* to pick the file up.
+            let detail: String
+            if case .failed(let reason) = await session.state {
+                detail = reason
+            } else if isColdStart {
+                detail = "The location reached the iPhone, but the agent app never started up to "
+                    + "apply it. The usual cause is an expired developer profile — the app stays "
+                    + "installed but iOS will no longer launch it. Re-run scripts/setup.sh to "
+                    + "reinstall it, then start the helper again."
+            } else {
+                detail = "The agent app stopped responding on the iPhone. Stop and restart the "
+                    + "helper to bring up a fresh session."
+            }
             return .json(
-                CommandResponse(
-                    success: false,
-                    status: "Not applied",
-                    error: isColdStart
-                        ? "The iPhone did not confirm the location while the agent was starting up. "
-                        + "Check that the iPhone is unlocked and still connected, then try again."
-                        : "The iPhone did not confirm the new location. The session may have "
-                        + "dropped — try again."
-                ),
+                CommandResponse(success: false, status: "Not applied", error: detail),
                 status: 504, reason: "Gateway Timeout"
             )
         }
